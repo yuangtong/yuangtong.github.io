@@ -9,7 +9,12 @@ import { about as T } from '@/lib/tokens';
 const NOISE = '▚▞#%01yuangtong/\\<>*+=';
 // césar vallejo, los heraldos negros, 1918: public domain
 const POEMA = 'hay golpes en la vida, tan fuertes... yo no sé! golpes como del odio de dios; como si ante ellos, la resaca de todo lo sufrido se empozara en el alma... yo no sé! ';
-const CPS = 70, AHEAD = 7;                           // typing speed; scrambled letters running ahead of the caret
+// the scramble keeps the landing's timing (owner, 2026-12-11): the title decodes over
+// 1.1 s after a 0.3 s beat, glyph noise changes every 60 ms, and the typing is slow
+// enough to follow: once a paragraph starts, all of it shows as glyph noise and the
+// caret decodes it letter by letter, as the landing's titles come out of the noise
+const CPS = 40;                                      // decoding speed, letters a second
+const TITLE_WAIT = 0.3, TITLE_DUR = 1.1, TICK = 60;
 const SHAPES: AcidShapeId[] = ['f1', 'f4', 'f11', 'f13', 'f22', 'f34'];
 const PORTRAIT = '/about/retrato.webp';
 const clamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -26,7 +31,7 @@ type Grid = { key: string; S: number; gw: number; gh: number; L: Float32Array; a
  * About (canvas "about v3", approved 2026-11-27). The portrait stays on the
  * left while the text is written on the right: the title decodes on arrival,
  * the greeting types itself, and every next paragraph is typed by the scroll,
- * with a few scrambled letters running ahead of a blue caret. The portrait is
+ * the whole paragraph showing as glyph noise that a blue caret decodes. The portrait is
  * eaten by César Vallejo's poem on its own clock (style "retrato F"): acid
  * shapes seed it, the carcoma spreads cell by cell into letters, ink and blue,
  * holds, and starts again. The text is real DOM text: what is typed is
@@ -52,10 +57,10 @@ export function About({ page }: { page: AboutPage }) {
     let raf = 0, lastSec = 0, lastStep = -1, g: Grid | null = null, still = false;
     const img = new Image(); let imgOk = false; img.onload = () => { imgOk = true; }; img.src = PORTRAIT;
 
-    // the text: typed by the scroll, chasing it at 70 letters a second
+    // the text: typed by the scroll, chasing it at 40 letters a second
     const text = (now: number) => {
       const sec = (now - t0) / 1000, dt = Math.min(0.1, sec - lastSec), vh = window.innerHeight, line = vh * 0.86; lastSec = sec;
-      const tt = Math.floor(now / 55), ts = reduce ? page.title : scramble(page.title, clamp((sec - 0.1) / 0.8), tt);
+      const tt = Math.floor(now / TICK), ts = reduce ? page.title : scramble(page.title, clamp((sec - TITLE_WAIT) / TITLE_DUR), tt);
       if (titleRef.current && titleRef.current.textContent !== ts) titleRef.current.textContent = ts;
       const atEnd = window.scrollY + vh >= document.documentElement.scrollHeight - 4;
       let active = -1;
@@ -64,7 +69,7 @@ export function About({ page }: { page: AboutPage }) {
         const N = p.T.length;
         let target: number;
         if (reduce) target = N;
-        else if (i === 0) target = clamp(((sec - 0.9) * CPS) / N) * N;
+        else if (i === 0) target = clamp(((sec - TITLE_WAIT - TITLE_DUR) * CPS) / N) * N;
         else if (phone.matches) {
           // phones: the portrait covers the top of the screen, so a paragraph types
           // itself on its own clock once it is well inside the strip below it, and
@@ -75,12 +80,12 @@ export function About({ page }: { page: AboutPage }) {
         } else target = clamp((line - el.getBoundingClientRect().top) / (vh * 0.42)) * N;
         if (atEnd) target = N;                                                   // reaching the bottom finishes it
         if (i > 0 && count[i - 1] < P[i - 1].T.length) target = 0;             // one paragraph after another
-        let c = count[i]; const step = CPS * dt * (Math.abs(target - c) > 40 ? 2.2 : 1);
+        let c = count[i]; const step = CPS * dt * (Math.abs(target - c) > 60 ? 1.5 : 1);
         c = reduce ? N : c < target ? Math.min(target, c + step) : Math.max(target, c - step * 1.6); count[i] = c;   // reduced motion: all of it, at once
         const n = Math.floor(c), A = Math.min(n, p.pre), shown = p.T.slice(0, n);
         if (n > 0 && n < N) active = i;
         if (n >= N && i === P.length - 1) active = i;
-        const ahead = n > 0 && n < N && !reduce ? scramble(p.T.slice(n, n + AHEAD), 0, tt + i * 13) : '';
+        const ahead = (c > 0 || target > 0) && n < N && !reduce ? scramble(p.T.slice(n), 0, tt + i * 13) : '';   // the rest of the paragraph, still noise
         const sa = shown.slice(0, A), sc = shown.slice(A);
         if (r.a && r.a.textContent !== sa) r.a.textContent = sa;
         if (r.c && r.c.textContent !== sc) r.c.textContent = sc;
@@ -181,8 +186,8 @@ export function About({ page }: { page: AboutPage }) {
             <span className="about__live" aria-hidden="true">
               <span ref={part(i, 'a')} />
               {i === last ? <a ref={part(i, 'c')} href={page.email.href} tabIndex={-1} /> : <span ref={part(i, 'c')} />}
-              <span ref={part(i, 'n')} className="about__noise" />
               <span ref={part(i, 'k')} className="about__caret" data-show="false" />
+              <span ref={part(i, 'n')} className="about__noise" />
             </span>
           </p>
         ))}
