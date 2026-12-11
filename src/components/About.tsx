@@ -11,8 +11,9 @@ const NOISE = '▚▞#%01yuangtong/\\<>*+=';
 const POEMA = 'hay golpes en la vida, tan fuertes... yo no sé! golpes como del odio de dios; como si ante ellos, la resaca de todo lo sufrido se empozara en el alma... yo no sé! ';
 // the scramble keeps the landing's timing (owner, 2026-12-11): the title decodes over
 // 1.1 s after a 0.3 s beat, glyph noise changes every 60 ms, and the typing is slow
-// enough that each letter stays scrambled for about half a second before it settles
-const CPS = 40, AHEAD = 20;                          // typing speed; scrambled letters running ahead of the caret
+// enough to follow: once a paragraph starts, all of it shows as glyph noise and the
+// caret decodes it letter by letter, as the landing's titles come out of the noise
+const CPS = 40;                                      // decoding speed, letters a second
 const TITLE_WAIT = 0.3, TITLE_DUR = 1.1, TICK = 60;
 const SHAPES: AcidShapeId[] = ['f1', 'f4', 'f11', 'f13', 'f22', 'f34'];
 const PORTRAIT = '/about/retrato.webp';
@@ -30,7 +31,7 @@ type Grid = { key: string; S: number; gw: number; gh: number; L: Float32Array; a
  * About (canvas "about v3", approved 2026-11-27). The portrait stays on the
  * left while the text is written on the right: the title decodes on arrival,
  * the greeting types itself, and every next paragraph is typed by the scroll,
- * with a few scrambled letters running ahead of a blue caret. The portrait is
+ * the whole paragraph showing as glyph noise that a blue caret decodes. The portrait is
  * eaten by César Vallejo's poem on its own clock (style "retrato F"): acid
  * shapes seed it, the carcoma spreads cell by cell into letters, ink and blue,
  * holds, and starts again. The text is real DOM text: what is typed is
@@ -84,7 +85,7 @@ export function About({ page }: { page: AboutPage }) {
         const n = Math.floor(c), A = Math.min(n, p.pre), shown = p.T.slice(0, n);
         if (n > 0 && n < N) active = i;
         if (n >= N && i === P.length - 1) active = i;
-        const ahead = n > 0 && n < N && !reduce ? scramble(p.T.slice(n, n + AHEAD), 0, tt + i * 13) : '';
+        const ahead = (c > 0 || target > 0) && n < N && !reduce ? scramble(p.T.slice(n), 0, tt + i * 13) : '';   // the rest of the paragraph, still noise
         const sa = shown.slice(0, A), sc = shown.slice(A);
         if (r.a && r.a.textContent !== sa) r.a.textContent = sa;
         if (r.c && r.c.textContent !== sc) r.c.textContent = sc;
@@ -185,8 +186,8 @@ export function About({ page }: { page: AboutPage }) {
             <span className="about__live" aria-hidden="true">
               <span ref={part(i, 'a')} />
               {i === last ? <a ref={part(i, 'c')} href={page.email.href} tabIndex={-1} /> : <span ref={part(i, 'c')} />}
-              <span ref={part(i, 'n')} className="about__noise" />
               <span ref={part(i, 'k')} className="about__caret" data-show="false" />
+              <span ref={part(i, 'n')} className="about__noise" />
             </span>
           </p>
         ))}
